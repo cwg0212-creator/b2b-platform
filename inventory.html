@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>재고 관리 - B2B 플랫폼</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🏢 B2B 플랫폼</h2>
+                <p id="userInfo">사용자</p>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#" id="dashboardLink" class="nav-item">
+                    <span>📊</span> 대시보드
+                </a>
+                <a href="inventory.html" class="nav-item active">
+                    <span>📦</span> 재고 관리
+                </a>
+                <a href="quotes.html" class="nav-item">
+                    <span>📝</span> 견적서 관리
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span>🛒</span> 주문 관리
+                </a>
+                <a href="#" class="nav-item" onclick="logout()">
+                    <span>🚪</span> 로그아웃
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>📦 재고 관리</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="syncInventory()">
+                        🔄 이카운트 동기화
+                    </button>
+                </div>
+            </header>
+
+            <div id="syncAlert" style="display:none; padding: 15px; background: #fff3cd; border-left: 4px solid #ff9800; border-radius: 8px; margin-bottom: 20px;">
+                ⚠️ <strong>Mock 데이터 사용 중</strong> - 이카운트 API 연결을 확인해주세요.
+            </div>
+
+            <div class="search-box">
+                <input type="text" id="searchInput" placeholder="품목코드 또는 품목명으로 검색..." onkeyup="filterInventory()">
+            </div>
+
+            <div class="card">
+                <div class="card-body">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>품목코드</th>
+                                <th>품목명</th>
+                                <th>재고수량</th>
+                                <th>단위</th>
+                                <th>매입가</th>
+                                <th>판매가</th>
+                                <th>상태</th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventoryTable">
+                            <tr>
+                                <td colspan="7" class="text-center">데이터를 불러오는 중...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="icount-api.js"></script>
+    <script>
+        checkAuth();
+        let inventoryData = [];
+
+        // 사용자 역할에 따라 대시보드 링크 설정
+        const user = getCurrentUser();
+        document.getElementById('dashboardLink').href = user.role === 'admin' ? 'admin-dashboard.html' : 'sales-dashboard.html';
+
+        window.addEventListener('load', async function() {
+            await loadInventory();
+        });
+
+        async function loadInventory() {
+            const result = await icountAPI.getInventory();
+            
+            if (result.success) {
+                inventoryData = result.data;
+                displayInventory(inventoryData);
+                
+                if (result.isMock) {
+                    document.getElementById('syncAlert').style.display = 'block';
+                }
+            }
+        }
+
+        function displayInventory(data) {
+            const tbody = document.getElementById('inventoryTable');
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" class="text-center">데이터가 없습니다</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(item => {
+                const stock = item.STOCK_QTY || 0;
+                let status, statusClass;
+                
+                if (stock === 0) {
+                    status = '품절';
+                    statusClass = 'badge-rejected';
+                } else if (stock < 20) {
+                    status = '부족';
+                    statusClass = 'badge-warning';
+                } else {
+                    status = '정상';
+                    statusClass = 'badge-success';
+                }
+                
+                return `
+                    <tr>
+                        <td>${item.PROD_CD}</td>
+                        <td>${item.PROD_NM}</td>
+                        <td><strong>${stock}</strong></td>
+                        <td>${item.UNIT || '개'}</td>
+                        <td>₩${(item.IN_PRICE || 0).toLocaleString()}</td>
+                        <td>₩${(item.OUT_PRICE || 0).toLocaleString()}</td>
+                        <td><span class="badge ${statusClass}">${status}</span></td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        async function syncInventory() {
+            const result = await icountAPI.syncInventory();
+            
+            if (result.success) {
+                inventoryData = result.data;
+                displayInventory(inventoryData);
+                alert('재고가 동기화되었습니다!');
+                
+                if (result.isMock) {
+                    document.getElementById('syncAlert').style.display = 'block';
+                } else {
+                    document.getElementById('syncAlert').style.display = 'none';
+                }
+            }
+        }
+
+        function filterInventory() {
+            const searchTerm = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = inventoryData.filter(item => 
+                item.PROD_CD.toLowerCase().includes(searchTerm) ||
+                item.PROD_NM.toLowerCase().includes(searchTerm)
+            );
+            displayInventory(filtered);
+        }
+    </script>
+</body>
+</html>

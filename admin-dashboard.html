@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>관리자 대시보드 - B2B 플랫폼</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 사이드바 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🏢 B2B 플랫폼</h2>
+                <p id="userInfo">관리자</p>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="admin-dashboard.html" class="nav-item active">
+                    <span>📊</span> 대시보드
+                </a>
+                <a href="inventory.html" class="nav-item">
+                    <span>📦</span> 재고 관리
+                </a>
+                <a href="quotes.html" class="nav-item">
+                    <span>📝</span> 견적서 관리
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span>🛒</span> 주문 관리
+                </a>
+                <a href="#" class="nav-item" onclick="logout()">
+                    <span>🚪</span> 로그아웃
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 메인 컨텐츠 -->
+        <main class="main-content">
+            <header class="content-header">
+                <h1>관리자 대시보드</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="syncICount()">
+                        🔄 이카운트 동기화
+                    </button>
+                </div>
+            </header>
+
+            <!-- 통계 카드 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #667eea;">📝</div>
+                    <div class="stat-info">
+                        <p class="stat-label">전체 견적서</p>
+                        <p class="stat-value" id="totalQuotes">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f093fb;">🛒</div>
+                    <div class="stat-info">
+                        <p class="stat-label">진행중 주문</p>
+                        <p class="stat-value" id="activeOrders">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #4facfe;">💰</div>
+                    <div class="stat-info">
+                        <p class="stat-label">이번달 매출</p>
+                        <p class="stat-value" id="totalRevenue">₩0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f6d365;">📦</div>
+                    <div class="stat-info">
+                        <p class="stat-label">재고 부족</p>
+                        <p class="stat-value" id="lowStock">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 최근 견적서 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>최근 견적서</h2>
+                    <a href="quotes.html" class="btn btn-sm">전체 보기 →</a>
+                </div>
+                <div class="card-body">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>견적번호</th>
+                                <th>거래처</th>
+                                <th>금액</th>
+                                <th>담당자</th>
+                                <th>상태</th>
+                                <th>작업</th>
+                            </tr>
+                        </thead>
+                        <tbody id="recentQuotes">
+                            <tr>
+                                <td colspan="6" class="text-center">데이터를 불러오는 중...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- 재고 부족 알림 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>⚠️ 재고 부족 품목</h2>
+                    <a href="inventory.html" class="btn btn-sm">재고 관리 →</a>
+                </div>
+                <div class="card-body">
+                    <div id="lowStockItems" class="alert-list">
+                        <p class="text-center">데이터를 불러오는 중...</p>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="icount-api.js"></script>
+    <script>
+        // 권한 체크
+        checkAuth('admin');
+
+        // 페이지 로드 시 데이터 로드
+        window.addEventListener('load', async function() {
+            await loadDashboardData();
+        });
+
+        // 대시보드 데이터 로드
+        async function loadDashboardData() {
+            try {
+                // Mock 데이터 (실제로는 API에서 가져옴)
+                const quotes = getMockQuotes();
+                const inventory = getMockInventory();
+                
+                // 통계 업데이트
+                document.getElementById('totalQuotes').textContent = quotes.length;
+                document.getElementById('activeOrders').textContent = quotes.filter(q => q.status === 'approved').length;
+                document.getElementById('totalRevenue').textContent = formatCurrency(
+                    quotes.reduce((sum, q) => sum + q.total_amount, 0)
+                );
+                document.getElementById('lowStock').textContent = inventory.filter(i => i.quantity < 20).length;
+
+                // 최근 견적서 표시
+                displayRecentQuotes(quotes.slice(0, 5));
+
+                // 재고 부족 품목 표시
+                displayLowStock(inventory.filter(i => i.quantity < 20));
+            } catch (error) {
+                console.error('데이터 로드 오류:', error);
+            }
+        }
+
+        // 최근 견적서 표시
+        function displayRecentQuotes(quotes) {
+            const tbody = document.getElementById('recentQuotes');
+            
+            if (quotes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="text-center">견적서가 없습니다</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = quotes.map(quote => `
+                <tr>
+                    <td>${quote.quote_number}</td>
+                    <td>${quote.customer_name}</td>
+                    <td>${formatCurrency(quote.total_amount)}</td>
+                    <td>${quote.sales_person}</td>
+                    <td><span class="badge badge-${quote.status}">${getStatusText(quote.status)}</span></td>
+                    <td>
+                        ${quote.status === 'pending' ? `
+                            <button class="btn-icon" onclick="approveQuote('${quote.id}')" title="승인">✅</button>
+                            <button class="btn-icon" onclick="rejectQuote('${quote.id}')" title="거부">❌</button>
+                        ` : '-'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // 재고 부족 품목 표시
+        function displayLowStock(items) {
+            const container = document.getElementById('lowStockItems');
+            
+            if (items.length === 0) {
+                container.innerHTML = '<p class="text-center">재고 부족 품목이 없습니다</p>';
+                return;
+            }
+
+            container.innerHTML = items.map(item => `
+                <div class="alert-item">
+                    <div>
+                        <strong>${item.name}</strong>
+                        <p>재고: ${item.quantity}개 (최소: ${item.min_quantity}개)</p>
+                    </div>
+                    <span class="badge badge-warning">긴급</span>
+                </div>
+            `).join('');
+        }
+
+        // 견적서 승인
+        async function approveQuote(quoteId) {
+            if (confirm('이 견적서를 승인하시겠습니까?')) {
+                // 실제로는 API 호출
+                alert('견적서가 승인되었습니다!');
+                await loadDashboardData();
+            }
+        }
+
+        // 견적서 거부
+        async function rejectQuote(quoteId) {
+            if (confirm('이 견적서를 거부하시겠습니까?')) {
+                // 실제로는 API 호출
+                alert('견적서가 거부되었습니다.');
+                await loadDashboardData();
+            }
+        }
+
+        // 이카운트 동기화
+        async function syncICount() {
+            const api = new ICountAPI();
+            const result = await api.syncInventory();
+            
+            if (result.success) {
+                alert('이카운트 동기화가 완료되었습니다!');
+                await loadDashboardData();
+            } else {
+                alert('동기화 실패: ' + result.error);
+            }
+        }
+
+        // Mock 데이터
+        function getMockQuotes() {
+            return [
+                { id: 'Q001', quote_number: 'Q-2026-001', customer_name: '삼성전자', total_amount: 15000000, sales_person: '김영업', status: 'pending', date: '2026-01-09' },
+                { id: 'Q002', quote_number: 'Q-2026-002', customer_name: 'LG전자', total_amount: 8500000, sales_person: '이영업', status: 'approved', date: '2026-01-08' },
+                { id: 'Q003', quote_number: 'Q-2026-003', customer_name: '현대자동차', total_amount: 22000000, sales_person: '박영업', status: 'pending', date: '2026-01-08' },
+                { id: 'Q004', quote_number: 'Q-2026-004', customer_name: 'SK하이닉스', total_amount: 12000000, sales_person: '김영업', status: 'approved', date: '2026-01-07' },
+                { id: 'Q005', quote_number: 'Q-2026-005', customer_name: '삼성SDI', total_amount: 9500000, sales_person: '이영업', status: 'rejected', date: '2026-01-07' }
+            ];
+        }
+
+        function getMockInventory() {
+            return [
+                { id: 1, code: 'ITEM001', name: '노트북 배터리', quantity: 15, min_quantity: 20, price: 45000 },
+                { id: 2, code: 'ITEM002', name: 'USB 케이블', quantity: 8, min_quantity: 50, price: 5000 },
+                { id: 3, code: 'ITEM003', name: '무선 마우스', quantity: 120, min_quantity: 30, price: 25000 },
+                { id: 4, code: 'ITEM004', name: 'HDMI 케이블', quantity: 12, min_quantity: 25, price: 15000 },
+                { id: 5, code: 'ITEM005', name: '키보드', quantity: 85, min_quantity: 20, price: 35000 }
+            ];
+        }
+
+        // 유틸리티 함수
+        function formatCurrency(amount) {
+            return '₩' + amount.toLocaleString('ko-KR');
+        }
+
+        function getStatusText(status) {
+            const statusMap = {
+                'pending': '대기',
+                'approved': '승인',
+                'rejected': '거부'
+            };
+            return statusMap[status] || status;
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>영업 대시보드 - B2B 플랫폼</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div class="dashboard">
+        <!-- 사이드바 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🏢 B2B 플랫폼</h2>
+                <p id="userInfo">영업담당</p>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="sales-dashboard.html" class="nav-item active">
+                    <span>📊</span> 대시보드
+                </a>
+                <a href="inventory.html" class="nav-item">
+                    <span>📦</span> 재고 조회
+                </a>
+                <a href="quotes.html" class="nav-item">
+                    <span>📝</span> 내 견적서
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span>🛒</span> 내 주문
+                </a>
+                <a href="#" class="nav-item" onclick="logout()">
+                    <span>🚪</span> 로그아웃
+                </a>
+            </nav>
+        </aside>
+
+        <!-- 메인 컨텐츠 -->
+        <main class="main-content">
+            <header class="content-header">
+                <h1>영업 대시보드</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="location.href='quotes.html'">
+                        ➕ 새 견적서
+                    </button>
+                </div>
+            </header>
+
+            <!-- 통계 카드 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #667eea;">📝</div>
+                    <div class="stat-info">
+                        <p class="stat-label">내 견적서</p>
+                        <p class="stat-value" id="myQuotes">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f093fb;">✅</div>
+                    <div class="stat-info">
+                        <p class="stat-label">승인된 견적</p>
+                        <p class="stat-value" id="approvedQuotes">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #4facfe;">💰</div>
+                    <div class="stat-info">
+                        <p class="stat-label">이번달 실적</p>
+                        <p class="stat-value" id="monthlyPerformance">₩0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f6d365;">⏱️</div>
+                    <div class="stat-info">
+                        <p class="stat-label">대기중</p>
+                        <p class="stat-value" id="pendingQuotes">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 빠른 작업 -->
+            <div class="quick-actions">
+                <button class="quick-action-card" onclick="location.href='quotes.html'">
+                    <div class="qa-icon">📝</div>
+                    <div class="qa-title">견적서 작성</div>
+                    <div class="qa-desc">새로운 견적서를 작성합니다</div>
+                </button>
+                <button class="quick-action-card" onclick="location.href='inventory.html'">
+                    <div class="qa-icon">🔍</div>
+                    <div class="qa-title">재고 조회</div>
+                    <div class="qa-desc">실시간 재고를 확인합니다</div>
+                </button>
+                <button class="quick-action-card" onclick="location.href='orders.html'">
+                    <div class="qa-icon">📋</div>
+                    <div class="qa-title">주문 현황</div>
+                    <div class="qa-desc">진행중인 주문을 확인합니다</div>
+                </button>
+            </div>
+
+            <!-- 내 견적서 -->
+            <div class="card">
+                <div class="card-header">
+                    <h2>최근 작성한 견적서</h2>
+                    <a href="quotes.html" class="btn btn-sm">전체 보기 →</a>
+                </div>
+                <div class="card-body">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>견적번호</th>
+                                <th>거래처</th>
+                                <th>금액</th>
+                                <th>작성일</th>
+                                <th>상태</th>
+                            </tr>
+                        </thead>
+                        <tbody id="myRecentQuotes">
+                            <tr>
+                                <td colspan="5" class="text-center">데이터를 불러오는 중...</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="icount-api.js"></script>
+    <script>
+        // 권한 체크
+        checkAuth('sales');
+
+        // 페이지 로드 시 데이터 로드
+        window.addEventListener('load', async function() {
+            await loadDashboardData();
+        });
+
+        // 대시보드 데이터 로드
+        async function loadDashboardData() {
+            try {
+                const currentUser = JSON.parse(localStorage.getItem('currentUser'));
+                
+                // Mock 데이터
+                const allQuotes = getMockQuotes();
+                const myQuotes = allQuotes.filter(q => q.sales_person === currentUser.name);
+                
+                // 통계 업데이트
+                document.getElementById('myQuotes').textContent = myQuotes.length;
+                document.getElementById('approvedQuotes').textContent = myQuotes.filter(q => q.status === 'approved').length;
+                document.getElementById('monthlyPerformance').textContent = formatCurrency(
+                    myQuotes.filter(q => q.status === 'approved').reduce((sum, q) => sum + q.total_amount, 0)
+                );
+                document.getElementById('pendingQuotes').textContent = myQuotes.filter(q => q.status === 'pending').length;
+
+                // 최근 견적서 표시
+                displayMyQuotes(myQuotes.slice(0, 5));
+            } catch (error) {
+                console.error('데이터 로드 오류:', error);
+            }
+        }
+
+        // 내 견적서 표시
+        function displayMyQuotes(quotes) {
+            const tbody = document.getElementById('myRecentQuotes');
+            
+            if (quotes.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="text-center">작성한 견적서가 없습니다</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = quotes.map(quote => `
+                <tr>
+                    <td>${quote.quote_number}</td>
+                    <td>${quote.customer_name}</td>
+                    <td>${formatCurrency(quote.total_amount)}</td>
+                    <td>${quote.date}</td>
+                    <td><span class="badge badge-${quote.status}">${getStatusText(quote.status)}</span></td>
+                </tr>
+            `).join('');
+        }
+
+        // Mock 데이터
+        function getMockQuotes() {
+            return [
+                { id: 'Q001', quote_number: 'Q-2026-001', customer_name: '삼성전자', total_amount: 15000000, sales_person: '영업담당1', status: 'pending', date: '2026-01-09' },
+                { id: 'Q002', quote_number: 'Q-2026-002', customer_name: 'LG전자', total_amount: 8500000, sales_person: '영업담당1', status: 'approved', date: '2026-01-08' },
+                { id: 'Q003', quote_number: 'Q-2026-003', customer_name: '현대자동차', total_amount: 22000000, sales_person: '영업담당1', status: 'pending', date: '2026-01-08' },
+                { id: 'Q004', quote_number: 'Q-2026-004', customer_name: 'SK하이닉스', total_amount: 12000000, sales_person: '영업담당1', status: 'approved', date: '2026-01-07' }
+            ];
+        }
+
+        // 유틸리티 함수
+        function formatCurrency(amount) {
+            return '₩' + amount.toLocaleString('ko-KR');
+        }
+
+        function getStatusText(status) {
+            const statusMap = {
+                'pending': '대기',
+                'approved': '승인',
+                'rejected': '거부'
+            };
+            return statusMap[status] || status;
+        }
+    </script>
+</body>
+</html>
