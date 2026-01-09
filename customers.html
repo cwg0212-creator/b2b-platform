@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>거래처 관리 - B2B 플랫폼</title>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .customer-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .customer-card:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 5px 20px rgba(0,0,0,0.15);
+        }
+        
+        .customer-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .customer-name {
+            font-size: 20px;
+            font-weight: 700;
+            color: #2d3748;
+        }
+        
+        .customer-code {
+            font-size: 14px;
+            color: #666;
+            background: #f0f0f0;
+            padding: 4px 12px;
+            border-radius: 8px;
+        }
+        
+        .customer-info {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .upload-area {
+            border: 2px dashed #667eea;
+            border-radius: 12px;
+            padding: 40px;
+            text-align: center;
+            background: #f8f9ff;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .upload-area:hover {
+            background: #f0f2ff;
+            border-color: #5568d3;
+        }
+        
+        .upload-area.dragover {
+            background: #e8ebff;
+            border-color: #4954c7;
+        }
+        
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 1000;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .modal.active {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: white;
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 90%;
+            max-height: 90vh;
+            overflow-y: auto;
+            width: 1000px;
+        }
+        
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #e0e0e0;
+        }
+        
+        .modal-close {
+            font-size: 28px;
+            cursor: pointer;
+            color: #999;
+            background: none;
+            border: none;
+        }
+        
+        .modal-close:hover {
+            color: #333;
+        }
+        
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .tab-btn {
+            padding: 10px 20px;
+            border: 2px solid #e0e0e0;
+            background: white;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-weight: 600;
+        }
+        
+        .tab-btn.active {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-color: #667eea;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .transaction-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-box {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 12px;
+            text-align: center;
+        }
+        
+        .stat-box h4 {
+            font-size: 14px;
+            opacity: 0.9;
+            margin-bottom: 8px;
+        }
+        
+        .stat-box p {
+            font-size: 24px;
+            font-weight: 700;
+        }
+        
+        .product-search-box {
+            position: relative;
+            margin-bottom: 20px;
+        }
+        
+        .product-search-box input {
+            width: 100%;
+            padding: 12px 40px 12px 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        
+        .product-search-box::after {
+            content: '🔍';
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+        }
+        
+        .transaction-item {
+            border-bottom: 1px solid #e0e0e0;
+            padding: 15px 0;
+        }
+        
+        .transaction-item:last-child {
+            border-bottom: none;
+        }
+        
+        .transaction-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+        
+        .product-name {
+            font-weight: 600;
+            color: #2d3748;
+            font-size: 16px;
+        }
+        
+        .transaction-details {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            font-size: 14px;
+            color: #666;
+        }
+        
+        .stock-badge {
+            padding: 4px 12px;
+            border-radius: 12px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+        
+        .stock-high {
+            background: #d1ecf1;
+            color: #0c5460;
+        }
+        
+        .stock-medium {
+            background: #fff3cd;
+            color: #856404;
+        }
+        
+        .stock-low {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>🏢 B2B 플랫폼</h2>
+                <p id="userInfo">사용자</p>
+            </div>
+            <nav class="sidebar-nav">
+                <a href="#" id="dashboardLink" class="nav-item">
+                    <span>📊</span> 대시보드
+                </a>
+                <a href="inventory.html" class="nav-item">
+                    <span>📦</span> 재고 관리
+                </a>
+                <a href="customers.html" class="nav-item active">
+                    <span>👥</span> 거래처 관리
+                </a>
+                <a href="quotes.html" class="nav-item">
+                    <span>📝</span> 견적서 관리
+                </a>
+                <a href="orders.html" class="nav-item">
+                    <span>🛒</span> 주문 관리
+                </a>
+                <a href="#" class="nav-item" onclick="logout()">
+                    <span>🚪</span> 로그아웃
+                </a>
+            </nav>
+        </aside>
+
+        <main class="main-content">
+            <header class="content-header">
+                <h1>👥 거래처 관리</h1>
+                <div class="header-actions">
+                    <button class="btn btn-primary" onclick="syncCustomers()">
+                        🔄 이카운트 동기화
+                    </button>
+                </div>
+            </header>
+
+            <div id="syncAlert" style="display:none; padding: 15px; background: #fff3cd; border-left: 4px solid #ff9800; border-radius: 8px; margin-bottom: 20px;">
+                ⚠️ <strong>Mock 데이터 사용 중</strong> - 이카운트 API 연결을 확인해주세요.
+            </div>
+
+            <!-- 통계 카드 -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #667eea;">👥</div>
+                    <div class="stat-info">
+                        <p class="stat-label">전체 거래처</p>
+                        <p class="stat-value" id="totalCustomers">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f093fb;">💰</div>
+                    <div class="stat-info">
+                        <p class="stat-label">이번달 거래액</p>
+                        <p class="stat-value" id="monthlyTotal">₩0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #4facfe;">📊</div>
+                    <div class="stat-info">
+                        <p class="stat-label">활성 거래처</p>
+                        <p class="stat-value" id="activeCustomers">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon" style="background: #f6d365;">📈</div>
+                    <div class="stat-info">
+                        <p class="stat-label">신규 거래처</p>
+                        <p class="stat-value" id="newCustomers">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 검색 -->
+            <div class="search-box">
+                <input type="text" id="customerSearch" placeholder="거래처명 또는 거래처코드로 검색..." onkeyup="filterCustomers()">
+            </div>
+
+            <!-- 거래처 목록 -->
+            <div id="customersList">
+                <p class="text-center">데이터를 불러오는 중...</p>
+            </div>
+        </main>
+    </div>
+
+    <!-- 거래처 상세 모달 -->
+    <div id="customerModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h2 id="modalCustomerName">거래처 상세</h2>
+                <button class="modal-close" onclick="closeModal()">&times;</button>
+            </div>
+
+            <!-- 탭 버튼 -->
+            <div class="tab-buttons">
+                <button class="tab-btn active" onclick="switchTab('info')">📋 기본정보</button>
+                <button class="tab-btn" onclick="switchTab('upload')">📤 엑셀 업로드</button>
+                <button class="tab-btn" onclick="switchTab('transactions')">📊 거래내역</button>
+                <button class="tab-btn" onclick="switchTab('products')">🔍 품목검색</button>
+            </div>
+
+            <!-- 기본정보 탭 -->
+            <div id="tab-info" class="tab-content active">
+                <div id="customerDetails">
+                    <p>거래처를 선택해주세요.</p>
+                </div>
+            </div>
+
+            <!-- 엑셀 업로드 탭 -->
+            <div id="tab-upload" class="tab-content">
+                <div class="upload-area" id="uploadArea">
+                    <h3>📤 거래데이터 엑셀 업로드</h3>
+                    <p style="margin: 15px 0; color: #666;">
+                        판매내역, 구매내역 엑셀 파일을 드래그하거나 클릭하여 업로드하세요
+                    </p>
+                    <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" style="display: none;">
+                    <button class="btn btn-primary" onclick="document.getElementById('fileInput').click()">
+                        📁 파일 선택
+                    </button>
+                    <p style="margin-top: 15px; font-size: 12px; color: #999;">
+                        지원 형식: .xlsx, .xls, .csv
+                    </p>
+                </div>
+                <div id="uploadResult" style="margin-top: 20px; display: none;">
+                    <h4>✅ 업로드 완료</h4>
+                    <div id="uploadSummary"></div>
+                </div>
+            </div>
+
+            <!-- 거래내역 탭 -->
+            <div id="tab-transactions" class="tab-content">
+                <div class="transaction-stats">
+                    <div class="stat-box">
+                        <h4>총 거래건수</h4>
+                        <p id="transactionCount">0건</p>
+                    </div>
+                    <div class="stat-box">
+                        <h4>총 거래금액</h4>
+                        <p id="transactionTotal">₩0</p>
+                    </div>
+                    <div class="stat-box">
+                        <h4>판매 금액</h4>
+                        <p id="salesTotal">₩0</p>
+                    </div>
+                    <div class="stat-box">
+                        <h4>구매 금액</h4>
+                        <p id="purchaseTotal">₩0</p>
+                    </div>
+                </div>
+                <div id="transactionList">
+                    <p class="text-center">거래내역이 없습니다.</p>
+                </div>
+            </div>
+
+            <!-- 품목검색 탭 -->
+            <div id="tab-products" class="tab-content">
+                <div class="product-search-box">
+                    <input type="text" id="productSearch" placeholder="품목명 또는 품목코드로 검색..." onkeyup="searchProducts()">
+                </div>
+                <div id="productResults">
+                    <p class="text-center">검색어를 입력하세요.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="auth.js"></script>
+    <script src="icount-api.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script>
+        checkAuth();
+        
+        let customersData = [];
+        let currentCustomer = null;
+        let transactionData = {};
+
+        const user = getCurrentUser();
+        document.getElementById('dashboardLink').href = user.role === 'admin' ? 'admin-dashboard.html' : 'sales-dashboard.html';
+
+        window.addEventListener('load', async function() {
+            await loadCustomers();
+            setupUploadHandlers();
+        });
+
+        // 거래처 로드
+        async function loadCustomers() {
+            const result = await icountAPI.getCustomers();
+            
+            if (result.success) {
+                customersData = result.data;
+                displayCustomers(customersData);
+                updateStats();
+                
+                if (result.isMock) {
+                    document.getElementById('syncAlert').style.display = 'block';
+                }
+            }
+        }
+
+        // 거래처 표시
+        function displayCustomers(data) {
+            const container = document.getElementById('customersList');
+            
+            if (data.length === 0) {
+                container.innerHTML = '<p class="text-center">거래처가 없습니다.</p>';
+                return;
+            }
+
+            container.innerHTML = data.map(customer => `
+                <div class="customer-card" onclick="openCustomerDetail('${customer.CUST_CD}')">
+                    <div class="customer-header">
+                        <div class="customer-name">${customer.CUST_NM}</div>
+                        <div class="customer-code">${customer.CUST_CD}</div>
+                    </div>
+                    <div class="customer-info">
+                        <div>📞 ${customer.TEL || '-'}</div>
+                        <div>📧 ${customer.EMAIL || '-'}</div>
+                        <div>💰 거래건수: ${getTransactionCount(customer.CUST_CD)}건</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 통계 업데이트
+        function updateStats() {
+            document.getElementById('totalCustomers').textContent = customersData.length;
+            document.getElementById('activeCustomers').textContent = customersData.length;
+            document.getElementById('newCustomers').textContent = Math.floor(customersData.length * 0.2);
+            
+            let monthlyTotal = 0;
+            Object.values(transactionData).forEach(transactions => {
+                transactions.forEach(t => monthlyTotal += t.amount);
+            });
+            document.getElementById('monthlyTotal').textContent = formatCurrency(monthlyTotal);
+        }
+
+        // 거래처 상세 열기
+        function openCustomerDetail(customerCode) {
+            currentCustomer = customersData.find(c => c.CUST_CD === customerCode);
+            if (!currentCustomer) return;
+
+            document.getElementById('modalCustomerName').textContent = currentCustomer.CUST_NM;
+            
+            // 기본정보 표시
+            document.getElementById('customerDetails').innerHTML = `
+                <table class="data-table">
+                    <tr><th>거래처코드</th><td>${currentCustomer.CUST_CD}</td></tr>
+                    <tr><th>거래처명</th><td>${currentCustomer.CUST_NM}</td></tr>
+                    <tr><th>전화번호</th><td>${currentCustomer.TEL || '-'}</td></tr>
+                    <tr><th>이메일</th><td>${currentCustomer.EMAIL || '-'}</td></tr>
+                    <tr><th>총 거래건수</th><td>${getTransactionCount(customerCode)}건</td></tr>
+                    <tr><th>총 거래금액</th><td>${formatCurrency(getTransactionTotal(customerCode))}</td></tr>
+                </table>
+            `;
+
+            // 거래내역 표시
+            displayTransactions(customerCode);
+
+            document.getElementById('customerModal').classList.add('active');
+            switchTab('info');
+        }
+
+        // 모달 닫기
+        function closeModal() {
+            document.getElementById('customerModal').classList.remove('active');
+        }
+
+        // 탭 전환
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.remove('active'));
+            
+            event.target.classList.add('active');
+            document.getElementById('tab-' + tabName).classList.add('active');
+        }
+
+        // 엑셀 업로드 핸들러 설정
+        function setupUploadHandlers() {
+            const uploadArea = document.getElementById('uploadArea');
+            const fileInput = document.getElementById('fileInput');
+
+            // 드래그 앤 드롭
+            uploadArea.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                uploadArea.classList.add('dragover');
+            });
+
+            uploadArea.addEventListener('dragleave', () => {
+                uploadArea.classList.remove('dragover');
+            });
+
+            uploadArea.addEventListener('drop', (e) => {
+                e.preventDefault();
+                uploadArea.classList.remove('dragover');
+                const file = e.dataTransfer.files[0];
+                if (file) processExcelFile(file);
+            });
+
+            // 파일 선택
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files[0];
+                if (file) processExcelFile(file);
+            });
+
+            // 클릭으로 파일 선택
+            uploadArea.addEventListener('click', (e) => {
+                if (e.target.tagName !== 'BUTTON') {
+                    fileInput.click();
+                }
+            });
+        }
+
+        // 엑셀 파일 처리
+        function processExcelFile(file) {
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                    const jsonData = XLSX.utils.sheet_to_json(firstSheet);
+
+                    // 거래데이터 저장
+                    if (!transactionData[currentCustomer.CUST_CD]) {
+                        transactionData[currentCustomer.CUST_CD] = [];
+                    }
+
+                    // 엑셀 데이터 파싱 (컬럼명은 유연하게 처리)
+                    jsonData.forEach(row => {
+                        const transaction = {
+                            date: row['날짜'] || row['Date'] || row['일자'] || new Date().toISOString().split('T')[0],
+                            productCode: row['품목코드'] || row['Product Code'] || row['상품코드'] || 'UNKNOWN',
+                            productName: row['품목명'] || row['Product Name'] || row['상품명'] || '미상',
+                            quantity: parseInt(row['수량'] || row['Quantity'] || row['qty'] || 0),
+                            unitPrice: parseInt(row['단가'] || row['Unit Price'] || row['가격'] || 0),
+                            amount: parseInt(row['금액'] || row['Amount'] || row['총액'] || 0),
+                            type: row['구분'] || row['Type'] || row['거래구분'] || '판매'
+                        };
+                        
+                        transactionData[currentCustomer.CUST_CD].push(transaction);
+                    });
+
+                    // 업로드 결과 표시
+                    document.getElementById('uploadResult').style.display = 'block';
+                    document.getElementById('uploadSummary').innerHTML = `
+                        <p>✅ ${jsonData.length}건의 거래데이터가 업로드되었습니다.</p>
+                        <p>거래처: ${currentCustomer.CUST_NM}</p>
+                        <p>총 거래금액: ${formatCurrency(transactionData[currentCustomer.CUST_CD].reduce((sum, t) => sum + t.amount, 0))}</p>
+                    `;
+
+                    // 거래내역 탭 업데이트
+                    displayTransactions(currentCustomer.CUST_CD);
+                    updateStats();
+
+                    alert('엑셀 파일이 성공적으로 업로드되었습니다!');
+                } catch (error) {
+                    console.error('엑셀 처리 오류:', error);
+                    alert('엑셀 파일 처리 중 오류가 발생했습니다.');
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        // 거래내역 표시
+        function displayTransactions(customerCode) {
+            const transactions = transactionData[customerCode] || [];
+            
+            // 통계
+            document.getElementById('transactionCount').textContent = transactions.length + '건';
+            document.getElementById('transactionTotal').textContent = formatCurrency(
+                transactions.reduce((sum, t) => sum + t.amount, 0)
+            );
+            document.getElementById('salesTotal').textContent = formatCurrency(
+                transactions.filter(t => t.type === '판매').reduce((sum, t) => sum + t.amount, 0)
+            );
+            document.getElementById('purchaseTotal').textContent = formatCurrency(
+                transactions.filter(t => t.type === '구매').reduce((sum, t) => sum + t.amount, 0)
+            );
+
+            // 리스트
+            const listContainer = document.getElementById('transactionList');
+            
+            if (transactions.length === 0) {
+                listContainer.innerHTML = '<p class="text-center">거래내역이 없습니다. 엑셀 파일을 업로드해주세요.</p>';
+                return;
+            }
+
+            listContainer.innerHTML = transactions.map(t => `
+                <div class="transaction-item">
+                    <div class="transaction-header">
+                        <span class="product-name">${t.productName} (${t.productCode})</span>
+                        <span class="badge ${t.type === '판매' ? 'badge-approved' : 'badge-info'}">${t.type}</span>
+                    </div>
+                    <div class="transaction-details">
+                        <div>📅 ${t.date}</div>
+                        <div>📦 수량: ${t.quantity}개</div>
+                        <div>💰 단가: ${formatCurrency(t.unitPrice)}</div>
+                        <div><strong>💵 금액: ${formatCurrency(t.amount)}</strong></div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        // 품목 검색
+        function searchProducts() {
+            const searchTerm = document.getElementById('productSearch').value.toLowerCase();
+            
+            if (!currentCustomer || !searchTerm) {
+                document.getElementById('productResults').innerHTML = '<p class="text-center">검색어를 입력하세요.</p>';
+                return;
+            }
+
+            const transactions = transactionData[currentCustomer.CUST_CD] || [];
+            
+            // 품목별로 집계
+            const productMap = {};
+            transactions.forEach(t => {
+                const key = t.productCode;
+                if (!productMap[key]) {
+                    productMap[key] = {
+                        code: t.productCode,
+                        name: t.productName,
+                        totalQty: 0,
+                        totalAmount: 0,
+                        lastDate: t.date,
+                        transactions: []
+                    };
+                }
+                productMap[key].totalQty += t.quantity;
+                productMap[key].totalAmount += t.amount;
+                productMap[key].transactions.push(t);
+                if (t.date > productMap[key].lastDate) {
+                    productMap[key].lastDate = t.date;
+                }
+            });
+
+            // 검색 필터링
+            const filtered = Object.values(productMap).filter(p => 
+                p.code.toLowerCase().includes(searchTerm) ||
+                p.name.toLowerCase().includes(searchTerm)
+            );
+
+            // 재고 정보 가져오기 (이카운트 연동)
+            displayProductResults(filtered);
+        }
+
+        async function displayProductResults(products) {
+            const container = document.getElementById('productResults');
+            
+            if (products.length === 0) {
+                container.innerHTML = '<p class="text-center">검색 결과가 없습니다.</p>';
+                return;
+            }
+
+            // 재고 정보 가져오기
+            const inventoryResult = await icountAPI.getInventory();
+            const inventory = inventoryResult.data || [];
+
+            container.innerHTML = products.map(p => {
+                const stockInfo = inventory.find(i => i.PROD_CD === p.code);
+                const stock = stockInfo ? stockInfo.STOCK_QTY : 0;
+                
+                let stockClass = 'stock-high';
+                if (stock < 20) stockClass = 'stock-low';
+                else if (stock < 50) stockClass = 'stock-medium';
+
+                return `
+                    <div class="transaction-item">
+                        <div class="transaction-header">
+                            <span class="product-name">${p.name} (${p.code})</span>
+                            <span class="stock-badge ${stockClass}">재고: ${stock}개</span>
+                        </div>
+                        <div class="transaction-details">
+                            <div>📊 거래건수: ${p.transactions.length}건</div>
+                            <div>📦 총 수량: ${p.totalQty}개</div>
+                            <div>💰 총 금액: ${formatCurrency(p.totalAmount)}</div>
+                            <div>📅 최근거래: ${p.lastDate}</div>
+                        </div>
+                        <button class="btn btn-sm" onclick="showProductDetail('${p.code}')">상세보기</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // 품목 상세
+        function showProductDetail(productCode) {
+            const transactions = transactionData[currentCustomer.CUST_CD].filter(t => t.productCode === productCode);
+            
+            alert(`${productCode} 거래내역\n\n` +
+                  `총 거래건수: ${transactions.length}건\n` +
+                  `총 수량: ${transactions.reduce((sum, t) => sum + t.quantity, 0)}개\n` +
+                  `총 금액: ${formatCurrency(transactions.reduce((sum, t) => sum + t.amount, 0))}`);
+        }
+
+        // 거래처 동기화
+        async function syncCustomers() {
+            const result = await icountAPI.getCustomers();
+            
+            if (result.success) {
+                customersData = result.data;
+                displayCustomers(customersData);
+                updateStats();
+                alert('거래처가 동기화되었습니다!');
+                
+                if (result.isMock) {
+                    document.getElementById('syncAlert').style.display = 'block';
+                } else {
+                    document.getElementById('syncAlert').style.display = 'none';
+                }
+            }
+        }
+
+        // 거래처 필터링
+        function filterCustomers() {
+            const searchTerm = document.getElementById('customerSearch').value.toLowerCase();
+            const filtered = customersData.filter(c => 
+                c.CUST_CD.toLowerCase().includes(searchTerm) ||
+                c.CUST_NM.toLowerCase().includes(searchTerm)
+            );
+            displayCustomers(filtered);
+        }
+
+        // 유틸리티 함수
+        function getTransactionCount(customerCode) {
+            return (transactionData[customerCode] || []).length;
+        }
+
+        function getTransactionTotal(customerCode) {
+            return (transactionData[customerCode] || []).reduce((sum, t) => sum + t.amount, 0);
+        }
+
+        function formatCurrency(amount) {
+            return '₩' + amount.toLocaleString('ko-KR');
+        }
+
+        // 모달 외부 클릭 시 닫기
+        window.addEventListener('click', function(e) {
+            const modal = document.getElementById('customerModal');
+            if (e.target === modal) {
+                closeModal();
+            }
+        });
+    </script>
+</body>
+</html>
